@@ -1,23 +1,23 @@
 #ENUNCIADO 
 # crear una aplicación en python que permita a los usuarios ingresar electrodomésticos que utilizan diariamente, especificando su potencia y el número de horas que se usan. 
-# con esto la app tiene que calcular el consumo diario y mensual de los electrodomésticos
+# con esto la app tirne que calcular el consumo diario y mensual de los electrodomésticos
 #  las emisiones de carbono del consumo de los electrodomésticos
 # sumar el consumo toral diario con todos los electrodomésticos registrados,
 # comparar el consumo toral diario con el valor normal y Si el consumo supera este límite registrar automáticamente la información en un archivo y guardar todos los registros en otro para mantener un historial
 # permitir consultar el historial con un resumen de consumo total y emisiones.
 
-# ADORNAR Y MEJORAR INTERFAZ USUARIO AL TERMINAR TODO
-# NO ESTA TERMINADO
-# NO COMPILADO O TESTEADO
 
 import datetime
 import os
 import csv
 
-emision_carbono = 0.475  # kg de carbono por kwh
+emision_carbono = 0.5  # kg de carbono por kwh
 kwh_diario = 3.5
+absorcion_diaria_arbol = 0.06  # kg de CO₂ absorbidos por un árbol en un día
 archi_historial = "historial_consumo.txt"
 archi_excesos = "registro_excesos.txt"
+archi_detalle = "detalle_electrodomesticos.txt"
+
 
 # init creara archivos que no existen, esto para evitar el error como: archivo no encontrado
 def init_archivos():
@@ -26,7 +26,7 @@ def init_archivos():
         with open(archi_historial, "w", newline="", encoding="utf-8") as f:
             writer = csv.writer(f)
             writer.writerow(["fecha", "usuario", "total_kWh", "emisiones_kg", "excedido"])
-    # detalle artefactos
+    # detalle electrodomestico
     if not os.path.exists(archi_detalle):
         with open(archi_detalle, "w", newline="", encoding="utf-8") as f:
             writer = csv.writer(f)
@@ -45,7 +45,7 @@ def guardar_registros(usuario, fecha,
         writer.writerow([fecha.isoformat(), usuario,
                          f"{total_kWh:.3f}",
                          f"{emisiones_diarias:.3f}", excedido])
-    # archivo de detalle: registro por artefacto
+    # archivo de detalle: registro por electrodomestico
     with open(archi_detalle, "a", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
         for nombre, potencia, horas, consumo_wh in registros:
@@ -76,18 +76,31 @@ def consultar_historial(usuario):
         print("No hay registros en el historial.")
         return
 
-    print(f"\n–– Historial completo de consumo y emisiones ({len(data)} días) ––")
+    print("\n" + "=" * 60)
+    print("HISTORIAL GENERAL DE CONSUMO Y EMISIONES")
+    print("=" * 60)
     total = sum(float(r["total_kWh"]) for r in data)
     total_emis = sum(float(r["emisiones_kg"]) for r in data)
-    print(f" Consumo total acumulado: {total:.2f} kWh")
-    print(f" Emisiones totales estimadas: {total_emis:.2f} kg CO₂")
-    print("\nDías en que se excedió el límite diario:")
-    for r in data:
-        if r["excedido"] == "True":
-            print(f" • {r['fecha']} ({r['usuario']}): "
-                  f"{r['total_kWh']} kWh, emisiones = {r['emisiones_kg']} kg CO₂")
+    registros_usuario = [r for r in data if r["usuario"] == usuario]
 
-#este procedimiento consulta el historial por artefacto
+    print(f"\nTotal de días registrados: {len(data)}")
+    print(f"Consumo acumulado: {total:.2f} kWh")
+    print(f"Emisiones acumuladas: {total_emis:.2f} kg CO₂")
+
+    print("\nDías en que se superó el límite diario de 3.5 kWh:")
+    excedidos = [r for r in registros_usuario if r["excedido"] == "True"]
+    if excedidos:
+        for r in excedidos:
+            print(f" - {r['fecha']}: {r['total_kWh']} kWh → {r['emisiones_kg']} kg CO₂")
+    else:
+        print(" - Ninguno")
+
+    print("\nEquivalencias:")
+    print(f" - Distancia recorrida en automóvil: {total_emis * 2:.1f} km")
+    print(f" - Días que necesitaría un árbol para absorber el CO₂: {total_emis / absorcion_diaria_arbol:.1f}")
+
+
+#este procedimiento consulta el historial por electrodomestico
 def consultar_detalle(usuario):
     try:
         with open(archi_detalle, newline="", encoding="utf-8") as f:
@@ -102,92 +115,110 @@ def consultar_detalle(usuario):
         return
 
     fechas_usuario = sorted({r["fecha"] for r in datos if r["usuario"] == usuario})
-    print(f"\n Detalle por artefacto para usuario '{usuario}'")
+    print("\n" + "=" * 60)
+    print(f"DETALLE POR ELECTRODOMÉSTICO - USUARIO: {usuario}")
+    print("=" * 60)
+
     for fecha in fechas_usuario:
         lista = [r for r in datos if r["fecha"] == fecha and r["usuario"] == usuario]
         total_kWh = sum(float(r["consumo_kWh"]) for r in lista)
         total_emis = sum(float(r["emisiones_kg"]) for r in lista)
-        print(f"\n Fecha: {fecha}")
-        print(f"   Consumo total: {total_kWh:.2f} kWh → emisiones: {total_emis:.2f} kg CO₂")
-        print("   Artefactos:")
-        for r in lista:
-            flag = "[Advertencia: consumo excedido]" if r["excedido"] == "True" else ""
-            print(f"     – {r['nombre']}: {r['consumo_kWh']} kWh --> {r['emisiones_kg']} kg{flag}")
 
+        print("\n" + "-" * 50)
+        print(f"Fecha: {fecha}")
+        print(f"Consumo total: {total_kWh:.2f} kWh")
+        print(f"Emisiones totales: {total_emis:.2f} kg CO₂")
+        print("Electrodomésticos registrados:")
+
+        for r in lista:
+            advertencia = " [EXCESO]" if r["excedido"] == "True" else ""
+            print(f" - {r['nombre']:<20} {r['consumo_kWh']:>6} kWh → {r['emisiones_kg']:>6} kg CO₂{advertencia}")
+
+        print("\nEquivalencias:")
+        print(f" - Distancia en auto: {total_emis * 2:.1f} km")
+        print(f" - Días que necesitaría un árbol para absorber: {total_emis / absorcion_diaria_arbol:.1f}")
 
 
 def main(): 
+    init_archivos()
+    os.system("cls" if os.name == "nt" else "clear")  # limpia pantalla
 
-    init_archivos
-
-    # usuario
-    usuario = input("Ingrese su nombre de usuario: ")
+    print("===============================================")
+    print("     SISTEMA DE REGISTRO DE CONSUMO ENERGÉTICO")
+    print("===============================================")
+    usuario = input("Ingrese su nombre de usuario: ").strip().capitalize()
 
     while True:
-        print("\n==== MENÚ ====")
+        print("\n" + "═" * 50)
+        print("MENÚ PRINCIPAL")
+        print("═" * 50)
         print("1) Registrar consumo diario")
         print("2) Consultar historial general")
-        print("3) Consultar detalle por artefacto")
+        print("3) Consultar detalle por electrodoméstico")
         print("4) Salir")
-        opcion = input("Elegí opción (1‑4): ").strip()
+        opcion = input("Seleccione una opción (1‑4): ").strip()
 
         if opcion == "1":
-            print("\nIngrese los datos de los electrodomésticos que utiliza diariamente.")
+            print("\nIngrese los datos de los electrodomésticos utilizados hoy.")
             total_diario_wh = 0
             registros = []
 
             while True:
-                nombre_dispo = input("Nombre del electrodoméstico (o 'FIN' para terminar): ")
+                nombre_dispo = input("\nNombre del electrodoméstico (o 'FIN' para terminar): ").strip()
                 if nombre_dispo.lower() == "fin":
                     break
 
                 try:
-                    potencia = float(input(f"Ingrese la potencia en watts de '{nombre_dispo}': "))
-                    horas = float(input(f"Ingrese las horas de uso diario de '{nombre_dispo}': "))
+                    potencia = float(input("Potencia en watts: "))
+                    horas = float(input("Horas de uso diario: "))
 
-                    consu_dispo = potencia * horas   # en Wh
+                    consu_dispo = potencia * horas  # Wh
                     total_diario_wh += consu_dispo
                     registros.append((nombre_dispo, potencia, horas, consu_dispo))
 
-                    print(f"{nombre_dispo} consume {consu_dispo:.2f} Wh diarios.\n")
+                    print(f"→ {nombre_dispo} consume {consu_dispo:.2f} Wh por día.")
 
                 except ValueError:
-                    print("Entrada inválida. Ingrese solo números válidos.\n")
+                    print("Error: Ingrese solo números válidos para potencia y horas.")
 
-            # calculos
             total_kwh_diario = total_diario_wh / 1000
             total_kwh_mensual = total_kwh_diario * 30
-
             emisiones_diarias = total_kwh_diario * emision_carbono
             emisiones_mensuales = total_kwh_mensual * emision_carbono
-
             fecha = datetime.date.today()
-
-            print("\n=== RESULTADOS ===")
-            print(f"Consumo total diario: {total_kwh_diario:.2f} kWh")
-            print(f"Consumo mensual aproximado: {total_kwh_mensual:.2f} kWh")
-            print(f"Emisiones diarias estimadas de CO₂: {emisiones_diarias:.2f} kg")
-            print(f"Emisiones mensuales estimadas de CO₂: {emisiones_mensuales:.2f} kg")
-
             excedido = total_kwh_diario > kwh_diario
-            print(f"{'¡Excedido!' if excedido else ' Dentro del límite diario'} "
-            f"({kwh_diario:.1f} kWh)\n")
 
-            guardar_registros(usuario, fecha, registros,
-            total_kwh_diario, emisiones_diarias, excedido)
+            print("\n" + "-" * 40)
+            print("RESULTADOS DEL DÍA")
+            print("-" * 40)
+            print(f"Fecha registrada: {fecha}")
+            print(f"Consumo total diario:     {total_kwh_diario:.2f} kWh")
+            print(f"Consumo mensual estimado: {total_kwh_mensual:.2f} kWh")
+            print(f"Estado límite diario:     {'EXCEDIDO' if excedido else 'Dentro del límite'} ({kwh_diario:.1f} kWh)")
+
+            print(f"\nEmisiones diarias de CO₂: {emisiones_diarias:.2f} kg")
+            print(f"Equivalente a recorrer:   {emisiones_diarias * 2:.1f} km en automóvil")
+            print(f"Días necesarios de un árbol joven para absorber el CO₂: {emisiones_diarias / absorcion_diaria_arbol:.1f} días")
+
+            guardar_registros(usuario, fecha, registros, total_kwh_diario, emisiones_diarias, excedido)
 
         elif opcion == "2":
+            print("\nConsultando historial general...\n")
             consultar_historial(usuario)
+
         elif opcion == "3":
+            print("\nConsultando detalle por electrodoméstico...\n")
             consultar_detalle(usuario)
 
         elif opcion == "4":
-            print("¡Hasta luego!")
+            print("\nGracias por utilizar el sistema. Hasta pronto.")
             break
 
         else:
-            print("Opción inválida. Por favor elige 1‑4.")
+            print("Opción inválida. Por favor, seleccione un número del 1 al 4.")
 
 
 if __name__ == "__main__":
      main()
+
+

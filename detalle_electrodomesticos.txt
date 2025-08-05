@@ -1,0 +1,7 @@
+fecha,usuario,nombre,potencia_w,horas,consumo_kWh,emisiones_kg,excedido
+2025-08-03,x,dildo,1.0,5.00,0.005,0.002,True
+2025-08-03,x,puntilla,0.0,9.00,0.000,0.000,True
+2025-08-03,x,microondas electrico,999.0,8.00,7.992,3.796,True
+2025-08-03,x,compu de primera linea osea Advertencia: consumo excedido Advertencia: consumo excedidoAdvertencia: consumo excedidoAdvertencia: consumo excedido,1.0,25.00,0.025,0.012,False
+2025-08-03,a,1.21,1.2,1.21,0.001,0.001,False
+2025-08-03,a,ds,1.0,24.00,0.024,0.012,False

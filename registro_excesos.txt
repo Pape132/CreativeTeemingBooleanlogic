@@ -1,0 +1,1 @@
+2025-08-03, x, consumo=7.997 kWh, emisiones=3.799 kg CO₂, excedido=True

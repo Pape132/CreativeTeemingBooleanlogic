@@ -19,6 +19,17 @@ archi_excesos = "registro_excesos.txt"
 archi_detalle = "detalle_electrodomesticos.txt"
 
 
+ELECTRODOMESTICOS_COMUNES = { # Condicional Multiple (como el segun en pseudocodigo)
+    "1": {"nombre": "Refrigerador", "potencia": 150},
+    "2": {"nombre": 'Televisor 32"', "potencia": 80},
+    "3": {"nombre": "Microondas", "potencia": 1100},
+    "4": {"nombre": "Lavadora", "potencia": 500},
+    "5": {"nombre": "Aire Acondicionado", "potencia": 1500},
+    "6": {"nombre": "Ventilador", "potencia": 60},
+    "7": {"nombre": "PC de escritorio", "potencia": 300},
+    "8": {"nombre": "Lámpara LED", "potencia": 10},
+}
+
 # init creara archivos que no existen, esto para evitar el error como: archivo no encontrado
 def init_archivos():
     # historial general
@@ -95,7 +106,7 @@ def consultar_historial(usuario):
     else:
         print(" - Ninguno")
 
-    print("\nEquivalencias:")
+    print("\nEquivalencias en Kg CO₂:")
     print(f" - Distancia recorrida en automóvil: {total_emis * 2:.1f} km")
     print(f" - Días que necesitaría un árbol para absorber el CO₂: {total_emis / absorcion_diaria_arbol:.1f}")
 
@@ -134,9 +145,9 @@ def consultar_detalle(usuario):
             advertencia = " [EXCESO]" if r["excedido"] == "True" else ""
             print(f" - {r['nombre']:<20} {r['consumo_kWh']:>6} kWh → {r['emisiones_kg']:>6} kg CO₂{advertencia}")
 
-        print("\nEquivalencias:")
-        print(f" - Distancia en auto: {total_emis * 2:.1f} km")
-        print(f" - Días que necesitaría un árbol para absorber: {total_emis / absorcion_diaria_arbol:.1f}")
+        print("\nEquivalencias en kg CO₂:")
+        print(f" - Equivalente a recorrer en auto: {total_emis * 2:.1f} km")
+        print(f" - Días que necesitaría un árbol para absorber el CO₂: {total_emis / absorcion_diaria_arbol:.1f}")
 
 
 def main(): 
@@ -164,22 +175,59 @@ def main():
             registros = []
 
             while True:
-                nombre_dispo = input("\nNombre del electrodoméstico (o 'FIN' para terminar): ").strip()
-                if nombre_dispo.lower() == "fin":
+                print("\n" + "-" * 20)
+                print("Seleccione un electrodoméstico:")
+                for key, value in ELECTRODOMESTICOS_COMUNES.items():
+                    print(f"  {key}) {value['nombre']:<25} ({value['potencia']} W)")
+                print("  0) Otro (ingresar manualmente)")
+                
+                print("-" * 20)
+                print("Ingrese FIN para terminar la carga de electrodomésticos")
+
+                opcion_electro = input("Opción: ").strip()
+
+                nombre_dispo = ""
+                potencia = 0.0
+
+                if opcion_electro.lower() == 'fin':
                     break
 
-                try:
-                    potencia = float(input("Potencia en watts: "))
-                    horas = float(input("Horas de uso diario: "))
+                elif opcion_electro in ELECTRODOMESTICOS_COMUNES:
+                    info = ELECTRODOMESTICOS_COMUNES[opcion_electro]
+                    nombre_dispo = info['nombre']
+                    potencia = float(info['potencia'])
+                    print(f"→ Seleccionado: {nombre_dispo}")
 
-                    consu_dispo = potencia * horas  # Wh
-                    total_diario_wh += consu_dispo
-                    registros.append((nombre_dispo, potencia, horas, consu_dispo))
+                elif opcion_electro == '0':
+                    nombre_dispo = input("Ingrese nombre del electrodoméstico: ").strip().capitalize()
+                    while True:  # Bucle para pedir la potencia hasta que sea válida y no cause un error
+                        try:
+                            potencia = float(input(f"Potencia en watts para {nombre_dispo}...: "))
+                            break  
+                        except ValueError:
+                            print("Error: Ingrese un número válido para la potencia.")
+                else:
+                    print("Opción inválida. Por favor, intente de nuevo.")
+                    continue
 
-                    print(f"→ {nombre_dispo} consume {consu_dispo:.2f} Wh por día.")
+                while True: # para pedir la hora usada del electrodomestico
+                    try:
+                        horas = float(input(f"\n Cuantas horas al dia uso {nombre_dispo} (0-24): "))
 
-                except ValueError:
-                    print("Error: Ingrese solo números válidos para potencia y horas.")
+                        if 0 <= horas <= 24: # Para que el dato sea congruente
+                            break
+                        else:
+                            print("Error: La hora debe de estar entre 0 y 24.")
+
+                    except ValueError:
+                        print("Error: Por favor, ingrese un valor numérico.")
+
+                consu_dispo = potencia * horas  # Wh
+                total_diario_wh += consu_dispo
+                registros.append((nombre_dispo, potencia, horas, consu_dispo))
+                print(f"...OK... Agregado: {nombre_dispo} consume {consu_dispo:.2f} Wh por día.")
+
+
 
             total_kwh_diario = total_diario_wh / 1000
             total_kwh_mensual = total_kwh_diario * 30
@@ -197,8 +245,8 @@ def main():
             print(f"Estado límite diario:     {'EXCEDIDO' if excedido else 'Dentro del límite'} ({kwh_diario:.1f} kWh)")
 
             print(f"\nEmisiones diarias de CO₂: {emisiones_diarias:.2f} kg")
-            print(f"Equivalente a recorrer:   {emisiones_diarias * 2:.1f} km en automóvil")
-            print(f"Días necesarios de un árbol joven para absorber el CO₂: {emisiones_diarias / absorcion_diaria_arbol:.1f} días")
+            print(f"Equivalente a recorrer:   {total_kwh_diario * 2:.1f} km en automóvil")
+            print(f"Días que necesitaría un árbol para absorber el CO₂: {emisiones_diarias / absorcion_diaria_arbol:.1f} días")
 
             guardar_registros(usuario, fecha, registros, total_kwh_diario, emisiones_diarias, excedido)
 
